@@ -1,69 +1,31 @@
-<div align="center">
-<img src="/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.webp" width="128" height="128"/>
+# PicoNeverSleep Split
 
-# PicoNeverSleep
+[中文说明](README_zh.md) · [Русский](README_ru.md) · [Build from source](SPLIT.md) · [Downloads](https://github.com/Enderingit/PicoNeverSleep/releases)
 
-[English](README.md) | [中文](README_zh.md) | [Русский](README_ru.md)
+Keep a PICO 4 Pro awake with the display off when you take it off. This fork of [chaixshot/PicoNeverSleep](https://github.com/chaixshot/PicoNeverSleep/tree/471aa246101cbcdfed3cc974236cc750b5cd66d5) separates the quick settings tile and volume shortcut from the privileged display service. **Leave Magisk root access for `[SharedUID] Android System` denied.**
 
-### Add a "Never Sleep" quick setting button to your Pico VR headset
+Tested on **PICO 4 Pro A8110, PICO OS 5.13.7.S, Android 10**. The Magisk installer checks the model and API level. Other firmware builds are unverified.
 
-PicoNeverSleep is an LSPosed module designed for Pico VR headsets that adds a dedicated "Never Sleep" toggle to the Quick Settings panel. It allows you to keep the screen on indefinitely with a single tap, perfect for testing, watching long videos, or unattended downloads.
+## Install both components
 
-</div>
+1. Turn off Never Sleep and disable the original module in Vector/LSPosed if installed. Keep its APK for rollback.
+2. Install `PicoNeverSleep-Split.apk`. Enable **PicoNeverSleep Split** in Vector/LSPosed for **System Framework** and **PICO Settings** (`com.picovr.settings`).
+3. In Magisk, install `PicoNeverSleep-Split-Magisk.zip` from local storage, then reboot. The GitHub source ZIP is not the module.
 
-## 👓 Screenshot
+Tap **Never Sleep** or hold both volume buttons for two seconds. The shortcut plays two tones without forcing media volume to maximum. The setting persists across reboots. While enabled, the companion uses the headset's proximity sensor and screen-off delay to blank the panel and requests normal display power when worn again. It does not wake a sleeping headset.
 
-<image src="Resource/Screenshot1.jpeg" width="400"/>
+The tile shows the requested state. The companion reads one fixed global setting about once a second and runs its own bundled code. It does not load the APK as root. If the sensor value is unknown or the delay is `65535`, it skips blanking.
 
-## 🌟 Key Features
+## Rollback
 
-* **Never Sleep Toggle:** Easily prevent your headset from going to sleep directly from the Quick Settings.
-* **Persistent After Reboot:** Automatically restores your "Never Sleep" state after the device restarts by hooking into the system boot phase.
-* **Auto Screen Off**: Turn off screen automatically but not sleep base on Psensor and default system timeout config.
-* **Volume Shortcut:** Hold **Volume Up + Volume Down** for 2 seconds to **toggle** Never Sleep (with a two-tone confirmation beep: low-high for enable, high-low for disable).
-* **Multi-language Support:** Fully localized in 27+ languages including English, Chinese, Japanese, Korean, and many European languages.
-* **Clean & Focused:** Single-purpose module with no unnecessary features or background battery drain.
+Switch Never Sleep off and wait two seconds. Disable Split in Vector, remove its Magisk companion, then reboot. Uninstall the Split APK if desired. Leave both modules disabled for stock sleep behavior. To reset the switch from a connected PC:
 
-## ⛏️ Prerequisites
+```sh
+adb -d shell settings put global pico_split_never_sleep_enabled 0
+```
 
-* **Device:** Pico 4 Headset (Phoenix/China firmware supported).
-* **Superuser:** **[Root Access](https://github.com/chaixshot/more-picohaxx)** is required to apply changes to system files.
-* **Environment:** **[LSPosed Framework](https://github.com/JingMatrix/Vector/releases/tag/v2.0)** must be installed and active.
-* **Permission:** Grant root access when prompted by the app.
-* **LSPosed Scope:** Ensure `System Framework (android)` and `PicoVR Settings (com.picovr.settings)` are selected in the LSPosed module scope.
+## Verification
 
-## 📐 How to use?
+On-device tests verified service startup, both hook registrations, tile observer notifications, and display state changes via the ADB setting. With the headset unworn the panel switched off after the configured 10 seconds, while Android remained awake beyond 15 seconds. Disabling restored the panel and cleared the sleep override. Physical button presses, tapping the tile, putting the headset back on, and VRChat streaming have not been verified on hardware.
 
-1. **Install** the `PicoNeverSleep.apk` on your headset.
-2. **Open** the LSPosed Manager app.
-3. **Enable** the PicoNeverSleep module.
-4. **Check the Scopes:** Ensure both `System Framework` and `PicoVR Settings` are checked.
-5. **Reboot** your device to activate the hooks.
-6. **Magisk Superuser:** Open the **Magisk** app, go to the **Superuser** tab, and grant root access to **[SharedUID] Android System**.
-7. **Usage:**
-    * **Quick Settings:** Open your Quick Settings panel and tap the **Never Sleep** button to toggle.
-    * **Volume Shortcut:** Hold both **Volume Up + Volume Down** buttons for **2 seconds** anywhere on the device to **toggle** Never Sleep on or off.
-
-## ⁉️ Why is the button not appearing?
-
-* Ensure you have enabled the module in **LSPosed Manager**.
-* Double-check that both **android** and **com.picovr.settings** scopes are selected.
-* You **must reboot** the headset (or at least restart the Settings app) after enabling the module for the first time.
-
-## ⁉️ How does it work?
-
-The module hooks into `com.picovr.settings` to inject a custom tile into the Quick Settings adapter, and into `system_server` via `PhoneWindowManager` to listen for global volume button shortcuts.
-
-* It toggles the system property `pvr.factorytest.never.sleep` to control the sleep behavior.
-* Since Pico OS resets this property to `0` on every boot, the module also hooks the **System Server** (`android` package) boot phases to restore your saved state from a persistent `Settings.Global` variable as soon as the system starts.
-
-## 🔃 Language Support
-
-The app supports 27 languages including:
-Čeština, Dansk, Nederlands, English (UK/US), Suomi, Français, Deutsch, Ελληνικά, Italiano, 日本語, 한국어, Melayu, Norsk bokmål, Polski, Português (PT/BR), Română, Русский, Español (ES/LA), Svenska, ไทย, Türkçe, 中文 (简体/繁體/香港)。
-
-## 🙏 Special thanks to
-
-* [Xposed Framework](https://github.com/rovo89/XposedBridge) - The foundation for this module.
-* [LSPosed](https://github.com/LSPosed/LSPosed) - Modern Xposed implementation for Android.
-* [pico4-sleep-mode](https://github.com/hhhbwc/pico4-sleep-mode) - Original inspiration for the Quick Settings injection logic.
+[MIT license](LICENSE) · Original project by chaixshot.

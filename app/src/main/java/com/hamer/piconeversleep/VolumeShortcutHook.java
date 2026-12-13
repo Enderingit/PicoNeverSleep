@@ -1,7 +1,6 @@
 package com.hamer.piconeversleep;
 
 import android.content.Context;
-import android.media.AudioManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.KeyEvent;
@@ -20,17 +19,22 @@ public final class VolumeShortcutHook {
 
     private static final Handler sHandler = new Handler(Looper.getMainLooper());
     private static Object sPwmInstance;
-    private static boolean sIsScheduled = false;
-
-    private static final Runnable sTriggerRunnable = new Runnable() {
-        @Override
-        public void run() {
-            if (sVolumeUpPressed && sVolumeDownPressed) {
-                checkAndToggle(sPwmInstance);
-            }
-            sIsScheduled = false;
-        }
+    // All key state belongs to the main looper, not the input dispatcher.
+    private static final Runnable trigger = () -> {
+        if (sVolumeUpPressed && sVolumeDownPressed) checkAndToggle(sPwmInstance);
     };
+
+    private static void onKey(Object pwm, int key, boolean pressed) {
+        boolean both = sVolumeUpPressed && sVolumeDownPressed;
+        if (key == KeyEvent.KEYCODE_VOLUME_UP) sVolumeUpPressed = pressed;
+        else sVolumeDownPressed = pressed;
+        if (!sVolumeUpPressed || !sVolumeDownPressed) {
+            sHandler.removeCallbacks(trigger);
+        } else if (!both) {
+            sPwmInstance = pwm;
+            sHandler.postDelayed(trigger, 2000L);
+        }
+    }
 
     public static void init(XC_LoadPackage.LoadPackageParam lp) {
         if (!SYSTEM_PACKAGE.equals(lp.packageName)) return;
@@ -50,34 +54,11 @@ public final class VolumeShortcutHook {
                         int keyCode = event.getKeyCode();
                         int action = event.getAction();
 
-                        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) {
-                            if (action == KeyEvent.ACTION_DOWN) {
-                                sVolumeUpPressed = true;
-                            } else if (action == KeyEvent.ACTION_UP) {
-                                sVolumeUpPressed = false;
-                            }
-                        } else if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
-                            if (action == KeyEvent.ACTION_DOWN) {
-                                sVolumeDownPressed = true;
-                            } else if (action == KeyEvent.ACTION_UP) {
-                                sVolumeDownPressed = false;
-                            }
-                        }
-
-                        if (sVolumeUpPressed && sVolumeDownPressed) {
-                            if (!sIsScheduled) {
-                                sPwmInstance = param.thisObject;
-                                sIsScheduled = true;
-                                sHandler.postDelayed(sTriggerRunnable, 2000L); // Hold for 2 seconds
-                                XposedBridge.log(TAG + ": Volume Up + Down held, starting 2s timer...");
-                            }
-                        } else {
-                            if (sIsScheduled) {
-                                sHandler.removeCallbacks(sTriggerRunnable);
-                                sIsScheduled = false;
-                                XposedBridge.log(TAG + ": Volume shortcut released before 2s, timer canceled.");
-                            }
-                        }
+                        if (keyCode != KeyEvent.KEYCODE_VOLUME_UP && keyCode != KeyEvent.KEYCODE_VOLUME_DOWN) return;
+                        if (action == KeyEvent.ACTION_DOWN && event.getRepeatCount() != 0) return;
+                        if (action != KeyEvent.ACTION_DOWN && action != KeyEvent.ACTION_UP) return;
+                        Object pwm = param.thisObject;
+                        sHandler.post(() -> onKey(pwm, keyCode, action == KeyEvent.ACTION_DOWN));
                     }
                 }
             });
@@ -85,18 +66,6 @@ public final class VolumeShortcutHook {
             XposedBridge.log(TAG + ": Successfully hooked PhoneWindowManager for volume combination shortcut");
         } catch (Throwable t) {
             XposedBridge.log(TAG + ": PhoneWindowManager volume hook error: " + t);
-        }
-    }
-
-    private static void restoreVolume(Context context) {
-        try {
-            AudioManager audioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
-            if (audioManager != null) {
-                audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, 100, 0);
-                XposedBridge.log(TAG + ": Set volume to " + 100 + ")");
-            }
-        } catch (Throwable t) {
-            XposedBridge.log(TAG + ": Failed to set volume: " + t);
         }
     }
 
@@ -112,18 +81,7 @@ public final class VolumeShortcutHook {
                 }
             }
 
-            if (context != null) {
-                boolean currentState = GetGlobalInt(context, SETTING_NEVER_SLEEP, 0) == 1;
-                boolean targetState = !currentState;
-                XposedBridge.log(TAG + ": Volume shortcut toggling Never Sleep from " + currentState + " to " + targetState);
-                restoreVolume(context);
-                PlayBeepSound(targetState);
-                ToggleNeverSleep(context, targetState);
-            }
-
-            sVolumeUpPressed = false;
-            sVolumeDownPressed = false;
-            sIsScheduled = false;
+            if (context != null) toggle(context);
         } catch (Throwable t) {
             XposedBridge.log(TAG + ": checkAndTriggerStop failed: " + t);
         }

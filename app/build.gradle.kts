@@ -13,11 +13,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.hamer.piconeversleep"
+        applicationId = "com.hamer.piconeversleep.split"
         minSdk = 29
         targetSdk = 37
-        versionCode = 13
-        versionName = "1.3"
+        versionCode = 14
+        versionName = "1.3-split.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

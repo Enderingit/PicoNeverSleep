@@ -17,7 +17,7 @@
             android:value="true" />
         <meta-data
             android:name="xposeddescription"
-            android:value="Add the never-sleep shortcut to quick-setting panel to allow the headset to stay awake." />
+            android:value="Quick panel and volume shortcut. Requires PicoNeverSleep Split companion in Magisk." />
         <meta-data
             android:name="xposedminversion"
             android:value="82" />

@@ -251,8 +251,6 @@ public final class SettingsMenuHook {
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) {
                     final Context context = (Context) param.thisObject;
-                    XposedBridge.log(TAG + ": SettingApplication onCreate reached, syncing props");
-                    syncProps(context);
                     registerNeverSleepObserver(context);
                 }
             });
@@ -374,15 +372,8 @@ public final class SettingsMenuHook {
             View.OnClickListener listener = new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    final boolean nextState = !isNeverSleepEnabled(context);
-                    refreshTile(context, nextState);
-                    new Thread(new Runnable() {
-                        @Override
-                        public void run() {
-                            PlayBeepSound(nextState);
-                            ToggleNeverSleep(context, nextState);
-                        }
-                    }).start();
+                    toggle(context);
+                    refreshTile(context, null);
                 }
             };
             button.setOnClickListener(listener);
@@ -400,25 +391,6 @@ public final class SettingsMenuHook {
             });
         } catch (Throwable t) {
             XposedBridge.log(TAG + ": configureButton failed: " + t);
-        }
-    }
-
-    private static void syncProps(Context context) {
-        try {
-            int enabled = GetGlobalInt(context, SETTING_NEVER_SLEEP, 0);
-            String val = String.valueOf(enabled);
-            String volatileVal = GetProp(PROP_NEVER_SLEEP_VOLATILE, "0");
-            if (!val.equals(volatileVal)) {
-                SetProp(PROP_NEVER_SLEEP_VOLATILE, val);
-                XposedBridge.log(TAG + ": Synced volatile prop to " + val);
-            }
-            if (isNeverSleepEnabled(context)) {
-                StartGuardianDaemon(context);
-            } else {
-                StopGuardianDaemon();
-            }
-        } catch (Throwable t) {
-            XposedBridge.log(TAG + ": syncProps failed: " + t);
         }
     }
 

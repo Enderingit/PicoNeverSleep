@@ -1,0 +1,6 @@
+id=pico_never_sleep_split
+name=PicoNeverSleep Split - Display companion
+version=1.3-split.1
+versionCode=14
+author=Local build based on chaixshot/PicoNeverSleep
+description=PICO 4 Pro A8110 API 29 only. Pair with the Split LSPosed tile. No system UID su grant.
